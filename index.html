@@ -642,10 +642,14 @@ const SNAPSHOT = {
 // Buckets de estado (normalizados a minúsculas y espacios colapsados)
 const BUCKETS = [
   { key:'pendiente', label:'Pendiente / Bloqueada', color:'#94a3b8',
-    statuses:['to do','a revisar','pendiente','blockeado','blockeada','bloqueado','bloqueada','bloqueado - rev-fun','bloqueado - rev -fun','bloqueado - rev. fun','bloqueada vb6','blocked'] },
+    statuses:['to do','a revisar','pendiente','blockeado','blockeada','bloqueado','bloqueada','bloqueado - rev-fun','bloqueado - rev -fun','bloqueado - rev. fun','blocked'] },
   // "Reabierta" NO es trabajo de QA: el bug ya se pasó a los devs y queda asignado a ellos.
   { key:'reabierta', label:'Reabierta (en devs)', color:'#f97316',
     statuses:['reabiertas','reabierta','reopened'] },
+  // «bloqueada vb6» (30/11, Lorena): es un bug heredado: no es del dev web; lo corrige un dev de legacy en VB6 y recién ahí se
+  // puede resolver en la web. No suma en Bugs a cero.
+  { key:'legacy', label:'Bug heredado (VB6)', color:'#64748b',
+    statuses:['bloqueada vb6','bloqueado vb6'] },
   { key:'curso', label:'En curso', color:'#3b82f6',
     statuses:['in progress','en curso'] },
   { key:'revision', label:'En revisión (devs)', color:'#a855f7',
