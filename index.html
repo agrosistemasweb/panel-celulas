@@ -642,7 +642,7 @@ const SNAPSHOT = {
 // Buckets de estado (normalizados a minúsculas y espacios colapsados)
 const BUCKETS = [
   { key:'pendiente', label:'Pendiente / Bloqueada', color:'#94a3b8',
-    statuses:['to do','a revisar','pendiente','blockeado','blockeada','bloqueado','bloqueada','bloqueado - rev-fun','bloqueado - rev -fun','bloqueado - rev. fun','bloqueada vb6','bloqueado el qa','blocked'] },
+    statuses:['to do','a revisar','pendiente','blockeado','blockeada','bloqueado','bloqueada','bloqueado - rev-fun','bloqueado - rev -fun','bloqueado - rev. fun','bloqueada vb6','blocked'] },
   // "Reabierta" NO es trabajo de QA: el bug ya se pasó a los devs y queda asignado a ellos.
   { key:'reabierta', label:'Reabierta (en devs)', color:'#f97316',
     statuses:['reabiertas','reabierta','reopened'] },
@@ -653,7 +653,8 @@ const BUCKETS = [
   // Los únicos estados en los que trabaja QA: el resto (pendiente, en curso,
   // bloqueado, reabierta, en revisión) es trabajo de los devs.
   { key:'qa', label:'Listo para QA / En QA', color:'#f59e0b',
-    statuses:['waiting qa','listo para qa','en qa','qa'] },
+    // «bloqueado el qa» (30/11, Lorena): no es un bug abierto; QA no lo puede probar hasta que se arregle otro.
+    statuses:['waiting qa','listo para qa','en qa','qa','bloqueado el qa'] },
   { key:'terminado', label:'Terminado / Cerrado', color:'#22c55e',
     statuses:['done','closed','cerrado','terminado','complete','automation'] }
 ];
@@ -887,7 +888,7 @@ async function loadCell(cell) {
         for (const a of asig) row.byUser[a.id] = (row.byUser[a.id] || 0) + 1;
 
         const esDeQA = asig.some(a => QA_MEMBER_IDS.has(Number(a.id)));
-        if (bk === 'qa') {
+        if (bk === 'qa' && normStatus(t.status && t.status.status) !== 'bloqueado el qa') {   // bloqueado: todavía no se puede probar
           if (esDeQA) row.qa.cola++;      // a probar por QA
           else        row.qa.porCaer++;   // en estado de QA pero todavía sin asignar a QA
         } else if (esDeQA) {
