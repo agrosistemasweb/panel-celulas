@@ -229,7 +229,9 @@ const PEOPLE = {
   82053721:  { name:'Ignacio Martín',      short:'IM', hex:'#ef4444' },
   118014033: { name:'Laura Eciolaza',      short:'LE', hex:'#fb7185' },
   174607180: { name:'Lorena Ruiz',         short:'LR', hex:'#a855f7' },
-  118075668: { name:'Laura Mignanelli',    short:'LM', hex:'#c084fc' }
+  118075668: { name:'Laura Mignanelli',    short:'LM', hex:'#c084fc' },
+  118015106: { name:'Pablo Muller',        short:'PM', hex:'#ec4899' },
+  120292766: { name:'Facundo Martin',      short:'FM', hex:'#10b981' }
 };
 
 // Definición de células. `folders` = folders de ClickUp cuyas listas se descubren dinámicamente.
@@ -640,7 +642,7 @@ const SNAPSHOT = {
 // Buckets de estado (normalizados a minúsculas y espacios colapsados)
 const BUCKETS = [
   { key:'pendiente', label:'Pendiente / Bloqueada', color:'#94a3b8',
-    statuses:['to do','a revisar','pendiente','blockeado','blockeada','bloqueado','bloqueada','bloqueado - rev-fun','bloqueado - rev -fun','bloqueado - rev. fun','bloqueada vb6','blocked'] },
+    statuses:['to do','a revisar','pendiente','blockeado','blockeada','bloqueado','bloqueada','bloqueado - rev-fun','bloqueado - rev -fun','bloqueado - rev. fun','bloqueada vb6','bloqueado el qa','blocked'] },
   // "Reabierta" NO es trabajo de QA: el bug ya se pasó a los devs y queda asignado a ellos.
   { key:'reabierta', label:'Reabierta (en devs)', color:'#f97316',
     statuses:['reabiertas','reabierta','reopened'] },
@@ -810,7 +812,7 @@ function emptyBuckets() {
 // El snapshot embebido y las cachés viejas pueden no tener todos los buckets.
 function normBuckets(b) {
   const o = emptyBuckets();
-  if (b) for (const k in o) if (b[k]) o[k] = { p:b[k].p||0, s:b[k].s||0 };
+  if (b) for (const k in o) if (b[k]) o[k] = { p:0, s:b[k].s||0 };   // 30/11: el padre no cuenta
   return o;
 }
 
@@ -855,19 +857,28 @@ async function loadCell(cell) {
       const conDom = envOfList(l.name) === 'staging';
       const domPorId = {};
       if (conDom) { row.dom = {}; for (const t of tasks) domPorId[t.id] = domOf(t); }
+      // 30/11 (Lorena): los bugs son las SUBTAREAS. El padre (el punto que prueba QA) no suma en ningún cálculo:
+      // ni en buckets, ni en asignados, ni en QA, ni en dominios, ni en la fecha de comienzo. En los dominios el padre
+      // queda sólo como agrupador de sus subtareas (con el avance de ellas, no su propio estado).
+      const padres = {};
+      for (const t of tasks) if (!t.parent) padres[t.id] = t;
       for (const t of tasks) {
-        // fecha de comienzo del sprint = la tarea más vieja cargada en él
+        if (!t.parent) continue;
+        // fecha de comienzo del sprint = la subtarea más vieja cargada en él
         const creada = Number(t.date_created) || 0;
         if (creada && (!row.desde || creada < row.desde)) row.desde = creada;
-        const isSub = !!t.parent;
         const bk = bucketOf(t.status && t.status.status);
-        if (isSub) { row.subs++; row.buckets[bk].s++; }
-        else       { row.parents++; row.buckets[bk].p++; }
+        row.subs++; row.buckets[bk].s++;
         if (conDom) {
-          const dn = domPorId[t.id] || (isSub && domPorId[t.parent]) || SIN_DOM;
+          const dn = domPorId[t.id] || domPorId[t.parent] || SIN_DOM;
           const d = row.dom[dn] || (row.dom[dn] = emptyDom());
-          d.buckets[bk][isSub ? 's' : 'p']++;
-          if (!isSub) d.tareas.push({ id:t.id, n:t.name, st:(t.status && t.status.status) || '', bk, u:t.url || '', subs:0 });
+          d.buckets[bk].s++;
+          const pa = padres[t.parent];
+          let g = d.tareas.find(x => x.id === t.parent);
+          if (!g) d.tareas.push(g = { id:t.parent, n:pa ? pa.name : '(padre en otra lista)', u:pa ? (pa.url || '') : '',
+                                      subs:0, hechas:0, qa:0 });
+          g.subs++;
+          if (bk === 'terminado') g.hechas++; else if (bk === 'qa') g.qa++;
         }
 
         // Cada tarjeta suma al dev que la tiene asignada
@@ -883,12 +894,6 @@ async function loadCell(cell) {
           if (bk === 'reabierta')      row.qa.reabiertas++;   // ya pasada a los devs
           else if (bk === 'terminado') row.qa.validado++;
         }
-      }
-      // cantidad de subtareas de cada tarea (para el detalle del desplegable)
-      if (conDom) {
-        const nSubs = {};
-        for (const t of tasks) if (t.parent) nSubs[t.parent] = (nSubs[t.parent] || 0) + 1;
-        for (const k in row.dom) row.dom[k].tareas.forEach(x => { x.subs = nSubs[x.id] || 0; });
       }
       saveLastGood(row);
       return row;
@@ -944,7 +949,7 @@ async function loadCell(cell) {
 
 // ---- Última lectura buena de cada lista (sin vencimiento): respaldo cuando ClickUp
 // devuelve 429 o no responde.
-const LASTGOOD_KEY = 'panelCelulas.listas.v1';
+const LASTGOOD_KEY = 'panelCelulas.listas.v2';   // v2 (30/11): sin padres
 function readLastGood() {
   try { return JSON.parse(localStorage.getItem(LASTGOOD_KEY) || '{}') || {}; } catch (e) { return {}; }
 }
@@ -966,7 +971,7 @@ function saveLastGood(row) {
 }
 
 // ---- Caché local: la primera pintura es instantánea y la API se refresca detrás
-const CACHE_KEY = 'panelCelulas.v3';
+const CACHE_KEY = 'panelCelulas.v4';   // v4 (30/11): sin padres
 const CACHE_TTL = 15 * 60 * 1000;
 
 function emptyRow(cell) {
@@ -1061,19 +1066,17 @@ function viewOf(r, env) {
   if (env !== 'ramas' && !r.cell.qa) {
     const tiene = lists.length > 0;
     v.reprueba = true;
-    v.universo = 0;   // = tareas del sprint del ambiente (movidas o creadas ahí), igual que ClickUp
-    v.doneP = 0; v.donePp = 0; v.donePs = 0; v.reabiertasAmb = 0; v.subsVivas = 0;
+    v.universo = 0;   // = subtareas del sprint del ambiente (30/11: el padre no cuenta)
+    v.doneP = 0; v.donePs = 0; v.reabiertasAmb = 0;
   }
   for (const l of lists) {
-    v.parents += l.parents; v.subs += l.subs;
+    v.subs += l.subs;                                            // 30/11: v.parents queda en 0
     if (v.reprueba) {
       const lb = normBuckets(l.buckets);
-      v.donePp += lb.terminado.p;                                // terminado o cerrado hoy
-      v.donePs += lb.terminado.s;
-      v.doneP += lb.terminado.p + lb.terminado.s;
-      v.universo += l.parents;
-      v.subsVivas += l.subs;
-      v.reabiertasAmb += lb.reabierta.p + lb.reabierta.s;
+      v.donePs += lb.terminado.s;                                // subtareas terminadas o cerradas hoy
+      v.doneP += lb.terminado.s;
+      v.universo += l.subs;
+      v.reabiertasAmb += lb.reabierta.s;
     }
     if (env === 'staging' && l.dom) {
       v.dom = v.dom || {};
@@ -1086,6 +1089,8 @@ function viewOf(r, env) {
     }
     const b = normBuckets(l.buckets);
     BUCKETS.forEach(k => { v.buckets[k.key].p += b[k.key].p; v.buckets[k.key].s += b[k.key].s; });
+    // La foto congelada de RAMAS no separa padres de subtareas en QA ni en asignados: no se suman.
+    if (foto) continue;
     const q = Object.assign(emptyQa(), l.qa);
     for (const k in v.qa) v.qa[k] += q[k];
     v.sinAsignar += l.sinAsignar || 0;
@@ -1107,7 +1112,7 @@ function fechaDelNombre(name) {
   return isNaN(d) ? null : d.getTime();
 }
 function comienzoLista(l) {
-  if (!(l.parents + l.subs)) return null;
+  if (!l.subs) return null;
   // En un ambiente la fecha la da el nombre del sprint: sin fecha en el nombre no se
   // inventa una (Cereales "STAGING" tiene tareas de abril que todavía no se entregaron).
   if (envOfList(l.name) !== 'ramas') {
@@ -1130,7 +1135,7 @@ function envLabel(k) { return (ENVS.find(e => e.key === (k || ENV)) || ENVS[0]).
 function renderEnvbar() {
   const real = RAW.filter(r => isCell(r) && r.cell.space && !r.cell.qa);
   document.getElementById('envbar').innerHTML = ENVS.map(e => {
-    const n = real.map(r => viewOf(r, e.key)).reduce((a, r) => a + (r.reprueba ? baseDe(r) : r.parents + r.subs), 0);
+    const n = real.map(r => viewOf(r, e.key)).reduce((a, r) => a + baseDe(r), 0);
     return `<button class="btn env-btn ${e.key === ENV ? 'active' : ''}" data-env="${e.key}">${e.label}<span class="env-n">${cargandoAlgo() ? '…' : fmt(n)}</span></button>`;
   }).join('');
   document.getElementById('hdrBadge').textContent = 'Ambiente ' + envLabel();
@@ -1140,7 +1145,7 @@ function renderEnvbar() {
 // HELPERS
 // ============================================================
 const fmt = n => n.toLocaleString('es-AR');
-function total(r) { return r.parents + r.subs; }
+function total(r) { return r.subs; }   // 30/11: el padre no cuenta
 function baseline() { return DATA.find(r => r.cell.baseline) || { parents:0, subs:0, lists:[] }; }
 
 // Carga de la célula QA: sólo tarjetas asignadas a QA, sin las reabiertas (esas ya están en devs)
@@ -1160,8 +1165,8 @@ function qaStats() {
   out.porLista.sort((a,b) => (b.cola - a.cola) || (b.porCaer - a.porCaer));
   return out;
 }
-function doneOf(r) { return r.reprueba ? r.doneP : r.buckets.terminado.p + r.buckets.terminado.s; }
-function baseDe(r) { return r.reprueba ? r.universo + r.subsVivas : total(r); }
+function doneOf(r) { return r.buckets.terminado.s; }   // 30/11: subtareas terminadas o cerradas
+function baseDe(r) { return r.reprueba ? r.universo : total(r); }
 function pctDone(r) { const t = baseDe(r); return t ? Math.round(doneOf(r) * 100 / t) : 0; }
 
 // byUser opcional: agrega a cada chip cuántas tarjetas tiene asignadas esa persona
@@ -1190,7 +1195,6 @@ function otherAssigneeChips(r) {
 function repruebaBar(r) {
   const U = baseDe(r);
   if (!U) return '<div class="bar"></div>';
-  const enAmb = r.lists.reduce((a, l) => a + l.parents, 0) + r.subsVivas;
   const segs = BUCKETS.map(b => ({ b, v:r.buckets[b.key].p + r.buckets[b.key].s }));
   return `<div class="bar">${segs.map(x => x.v ? `<div class="bar-seg" style="width:${x.v*100/U}%;background:${x.b.color}" title="${x.b.label}: ${x.v}"></div>` : '').join('')}</div>
     <div class="bar-legend">${segs.map(x => x.v ? `<span class="lg"><span class="dot" style="background:${x.b.color}"></span>${x.b.label} <b>${fmt(x.v)}</b></span>` : '').join('')}</div>`;
@@ -1216,32 +1220,25 @@ function bucketBar(r) {
 function renderTotalizers() {
   const base = baseline();
   const real = DATA.filter(r => isCell(r) && r.cell.space && !r.cell.qa);
-  const P = real.reduce((a,r) => a + r.parents, 0);
+  // Sólo subtareas (30/11): Falta + Terminado = total del ambiente
   const S = real.reduce((a,r) => a + r.subs, 0);
   const done = real.reduce((a,r) => a + doneOf(r), 0);
   const amb = ENV !== 'ramas';
-  const U = real.reduce((a,r) => a + (r.universo || 0), 0);
-  const B = real.reduce((a,r) => a + (r.reprueba ? baseDe(r) : 0), 0);
-  // Terminado y Falta en tareas (P) y subtareas (S): Falta + Terminado = total del ambiente
-  const hechoP = real.reduce((a,r) => a + (r.reprueba ? r.donePp : r.buckets.terminado.p), 0);
-  const hechoS = real.reduce((a,r) => a + (r.reprueba ? r.donePs : r.buckets.terminado.s), 0);
-  const totP = P, totS = S;
-  // Falta = lo que no está terminado ni cerrado (lo que llegó cerrado de la rama no falta, pero tampoco es avance)
-  const faltaP = real.reduce((a,r) => a + r.parents - r.buckets.terminado.p, 0);
+  const hechoS = real.reduce((a,r) => a + r.buckets.terminado.s, 0);
+  // Falta = lo que no está terminado ni cerrado
   const faltaS = real.reduce((a,r) => a + r.subs - r.buckets.terminado.s, 0);
   const reab = real.reduce((a,r) => a + (r.reabiertasAmb || 0), 0);
   const sprints = real.reduce((a,r) => a + r.lists.length, 0);
   const activas = DATA.filter(r => isCell(r) && r.cell.space).length;
   const pend = CELLS.filter(c => isCell(c) && !c.space && !c.qa).length;
 
+  // 30/11 (Lorena): sólo subtareas (los bugs); el padre no cuenta.
   const cards = [
     { lbl:'Células', val:CELLS.filter(isCell).length - 1 + ' + QA', sub:`${activas} con backlog · ${pend} sin space` },
-    amb
-      ? { lbl:'Total ' + envLabel(), val:fmt(totP + totS), ps:[['P',totP],['S',totS]], sub:`${fmt(totP)} tareas · ${fmt(totS)} subtareas en los sprints de ${envLabel()} · ${fmt(reab)} reabiertas` }
-      : { lbl:'Total ' + envLabel(), val:fmt(P + S), sub:`${fmt(P)} tareas · ${fmt(S)} subtareas`, ps:[['P',P],['S',S]] },
-    { lbl:'Falta (abiertas)', val:fmt(faltaP + faltaS), sub:`tareas + subtareas sin terminar ni cerrar en ${envLabel()}`, ps:[['P',faltaP],['S',faltaS]] },
-    { lbl:'Terminado / cerrado', val:fmt(hechoP + hechoS), sub: amb ? `terminadas o cerradas hoy en ${envLabel()}` : 'tareas + subtareas terminadas', ps:[['P',hechoP],['S',hechoS]] },
-    { lbl:'% de avance ' + envLabel(), val:`${(amb ? B : P+S) ? Math.round(done*100/(amb ? B : P+S)) : 0}%`, sub:`${fmt(done)} de ${fmt(amb ? B : P+S)} ${amb ? 'tareas + subtareas' : ''} · ${sprints} sprints` }
+    { lbl:'Total ' + envLabel(), val:fmt(S), sub:`subtareas (bugs) en los sprints de ${envLabel()}${amb ? ` · ${fmt(reab)} reabiertas` : ''}` },
+    { lbl:'Falta (abiertas)', val:fmt(faltaS), sub:`subtareas sin terminar ni cerrar en ${envLabel()}` },
+    { lbl:'Terminado / cerrado', val:fmt(hechoS), sub: amb ? `subtareas terminadas o cerradas hoy en ${envLabel()}` : 'subtareas terminadas' },
+    { lbl:'% de avance ' + envLabel(), val:`${S ? Math.round(done*100/S) : 0}%`, sub:`${fmt(done)} de ${fmt(S)} subtareas · ${sprints} sprints` }
   ];
   if (cargandoAlgo()) cards.slice(1).forEach(c => { c.val = '…'; c.sub = 'leyendo los sprints de ClickUp…'; delete c.ps; });
   document.getElementById('totalizers').innerHTML = cards.map(c => `
@@ -1260,16 +1257,12 @@ function cellCard(r) {
   const base = baseline();
   const has = !!c.space;
   const t = total(r);
-  const ratio = r.parents ? (r.subs / r.parents).toFixed(1) : '—';
-
-  const vsP = base.parents ? Math.round(r.parents * 100 / base.parents) : 0;
   const vsS = base.subs ? Math.round(r.subs * 100 / base.subs) : 0;
-  const vsT = (base.parents + base.subs) ? Math.round(t * 100 / (base.parents + base.subs)) : 0;
 
-  const vs = (c.baseline || !has || !(base.parents + base.subs)) ? '' : `
+  const vs = (c.baseline || !has || !base.subs) ? '' : `
     <div class="vs-box">
       <div class="vs-title">Volumen vs Contable original (baseline)</div>
-      ${[['Tareas',vsP,r.parents,base.parents],['Subtareas',vsS,r.subs,base.subs],['Total',vsT,t,base.parents+base.subs]].map(([l,p,v,b]) => `
+      ${[['Subtareas',vsS,r.subs,base.subs]].map(([l,p,v,b]) => `
         <div class="vs-row">
           <span class="vs-lbl">${l}</span>
           <span class="vs-track"><span class="vs-fill" style="width:${Math.min(p,100)}%;background:${c.hex}"></span></span>
@@ -1281,8 +1274,7 @@ function cellCard(r) {
     <div class="sprint-list">
       ${r.lists.map(l => `<div class="sprint-row">
         <span class="sp-name">${l.name}</span>
-        <span class="sp-n">P <b>${fmt(l.parents)}</b></span>
-        <span class="sp-n">S <b>${fmt(l.subs)}</b></span>
+        <span class="sp-n">Subtareas <b>${fmt(l.subs)}</b></span>
       </div>`).join('')}
     </div>` : '';
 
@@ -1323,20 +1315,18 @@ function cellCard(r) {
       <div class="members">${memberChips(c.members, has && !r.cargando ? r.byUser : null)}</div>
       ${c.qa || !has ? '' : otherAssigneeChips(r)}
       ${r.cargando && has && !c.qa ? '' : c.qa ? qaLoad : r.reprueba ? `
-      <div class="nums" style="grid-template-columns:repeat(4,1fr)">
-        <div class="num-box"><div class="n">${fmt(r.universo)}</div><div class="l">Tareas</div></div>
-        <div class="num-box"><div class="n">${fmt(r.subsVivas)}</div><div class="l">Subtareas</div></div>
+      <div class="nums">
+        <div class="num-box"><div class="n">${fmt(r.universo)}</div><div class="l">Subtareas</div></div>
         <div class="num-box"><div class="n">${fmt(r.reabiertasAmb)}</div><div class="l">Reabiertas</div></div>
         <div class="num-box"><div class="n">${pctDone(r)}%</div><div class="l">Avance</div></div>
       </div>
       ${r.universo ? `<div><div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;">Avance — ${fmt(r.doneP)} de ${fmt(baseDe(r))} terminadas o cerradas hoy en ${envLabel()}</div>${repruebaBar(r)}</div>` : ''}
       ${ENV === 'staging' ? domGroups(r) : ''}` : `
-      <div class="nums">
-        <div class="num-box"><div class="n">${fmt(r.parents)}</div><div class="l">Tareas</div></div>
+      <div class="nums" style="grid-template-columns:repeat(2,1fr)">
         <div class="num-box"><div class="n">${fmt(r.subs)}</div><div class="l">Subtareas</div></div>
         <div class="num-box"><div class="n">${pctDone(r)}%</div><div class="l">Avance</div></div>
       </div>
-      ${t ? `<div><div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;">Avance — ${pctDone(r)}% terminado · ratio ${ratio} subtareas por tarea</div>${bucketBar(r)}</div>` : ''}
+      ${t ? `<div><div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;">Avance — ${pctDone(r)}% de las subtareas terminado</div>${bucketBar(r)}</div>` : ''}
       ${vs}
       ${sprints}`}
       ${note}
@@ -1364,13 +1354,15 @@ function domGroups(r) {
   return `<div class="doms">${keys.map(k => {
     const d = r.dom[k], x = domPct(d), key = r.cell.module + '|' + k;
     const seg = (v, c, l) => v ? `<div class="bar-seg" style="width:${v*100/x.n}%;background:${c}" title="${l}: ${v}"></div>` : '';
-    const tareas = d.tareas.slice().sort((a, b) => rankSem[semOf(a.bk)] - rankSem[semOf(b.bk)] || a.n.localeCompare(b.n));
+    // semáforo del padre = el de SUS subtareas: verde todas terminadas, amarillo el resto en QA, rojo si falta alguna
+    const semG = g => g.hechas === g.subs ? 'verde' : g.hechas + g.qa === g.subs ? 'amarillo' : 'rojo';
+    const tareas = d.tareas.slice().sort((a, b) => rankSem[semG(a)] - rankSem[semG(b)] || a.n.localeCompare(b.n));
     return `<details class="dom" data-k="${escAttr(key)}" ${DOM_OPEN.has(key) ? 'open' : ''}>
       <summary>
         <div class="dom-head">
           <span class="chev">▶</span>
           <span class="dom-name">${esc(DOM_LABEL[k] || k)}</span>
-          <span class="dom-n">${fmt(d.tareas.length)} tareas · ${fmt(x.n - d.tareas.length)} subt.</span>
+          <span class="dom-n">${fmt(x.n)} subtareas</span>
           <span class="dom-pct" style="color:${avanceColor(x.pct)}">${x.pct}%</span>
         </div>
         <div class="bar">${seg(x.verde, SEM_COLOR.verde, 'Terminado / cerrado')}${seg(x.amarillo, SEM_COLOR.amarillo, 'Corregido: listo para QA / en QA')}${seg(x.rojo, SEM_COLOR.rojo, 'Sin resolver: pendiente / reabierta / en curso / en revisión')}</div>
@@ -1381,10 +1373,9 @@ function domGroups(r) {
         </div>
       </summary>
       <div class="dom-tasks">${tareas.map(t => `<div class="dom-task">
-        <span class="dot" style="background:${SEM_COLOR[semOf(t.bk)]}"></span>
+        <span class="dot" style="background:${SEM_COLOR[semG(t)]}"></span>
         <a href="${escAttr(t.u)}" target="_blank" title="${escAttr(t.n)}">${esc(t.n)}</a>
-        ${t.subs ? `<span class="ns">${t.subs} subt.</span>` : ''}
-        <span class="st">${esc(t.st)}</span>
+        <span class="st">${fmt(t.hechas)}/${fmt(t.subs)} subt. terminadas${t.qa ? ` · ${fmt(t.qa)} en QA` : ''}</span>
       </div>`).join('')}</div>
     </details>`;
   }).join('')}</div>`;
@@ -1428,7 +1419,7 @@ function renderAvance() {
   const faltan = [], viejos = [];
   const body = AVANCE_FILAS.map(([mod, label]) => {
     const r = DATA.find(x => isCell(x) && x.cell.module === mod);
-    if (!r || r.cargando || !r.dom || r.parents + r.subs === 0) {
+    if (!r || r.cargando || !r.dom || r.subs === 0) {
       faltan.push(label);
       return `<tr><td><b>${label}</b></td>${AVANCE_COLS.map(() => pendiente).join('')}</tr>`;
     }
@@ -1442,7 +1433,7 @@ function renderAvance() {
   }).join('');
   return `<div class="avance-wrap">
     <h2>Grado de avance (staging)</h2>
-    <div class="sub">% terminado / cerrado HOY en STAGING sobre tareas + subtareas de cada dominio · mismo cálculo que la solapa Células</div>
+    <div class="sub">% terminado / cerrado HOY en STAGING sobre las subtareas de cada dominio (el padre no cuenta) · mismo cálculo que la solapa Células</div>
     <table>
       <thead><tr><th></th>${AVANCE_COLS.map(k => `<th class="pct">${DOM_LABEL[k] || k}</th>`).join('')}</tr></thead>
       <tbody>${body}<tr class="tot"><td><b>Total</b></td>${AVANCE_COLS.map(k => faltan.length ? pendiente : celda(tot[k])).join('')}</tr></tbody>
@@ -1558,7 +1549,7 @@ function planRegistracion(vistas) {
   return { verde, amarillo, rojo:n - verde - amarillo, n, pct: n ? Math.round(verde * 100 / n) : 0, partes };
 }
 
-// Contador «a cero»: por módulo, tareas + subtareas en Pendiente/Bloqueada, En curso y Reabierta (staging).
+// Contador «a cero»: por módulo, subtareas (el padre no cuenta) en Pendiente/Bloqueada, En curso y Reabierta (staging).
 const PLAN_CERO_MODULOS = ['Insumos', 'Contable'];
 function planCero(vistas) {
   const filas = PLAN_CERO_MODULOS.map(m => vistas.find(v => v.cell.module === m)).filter(Boolean).map(v => {
@@ -1633,7 +1624,7 @@ function renderPlan() {
   return `<div class="plan-wrap">
     <div class="plan-head">
       <h2>Plan migración · listos para migrar clientes el 11/12 ${hoy >= 0 ? `(faltan ${hoy} días)` : ''}</h2>
-      <div class="sub">ClickUp en vivo sobre STAGING (tareas + subtareas, mismo cálculo que Avance) · Bugs a cero = Insumos y Contable, % = tarjetas que ya no están en Pendiente/Bloqueada, En curso ni Reabierta · Registración = dominio «Registración» de Insumos y Contable · UI unificada, MCP y Conciliación/lectura = Linear en vivo (Done sobre el total sin Canceled ni Duplicate; amarillo = en curso, in review o shipping)</div>
+      <div class="sub">ClickUp en vivo sobre STAGING (sólo subtareas: el padre no cuenta; mismo cálculo que Avance) · Bugs a cero = subtareas de Insumos y Contable, % = subtareas que ya no están en Pendiente/Bloqueada, En curso ni Reabierta · Registración = dominio «Registración» de Insumos y Contable · UI unificada, MCP y Conciliación/lectura = Linear en vivo (Done sobre el total sin Canceled ni Duplicate; amarillo = en curso, in review o shipping)</div>
     </div>
     ${filas}
   </div>`;
@@ -1652,18 +1643,18 @@ function renderDetalle() {
   return rows.map(r => `
     <div class="section-title"><span class="sq" style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${r.cell.hex}"></span>
       Célula ${r.cell.n} — ${r.cell.module}
-      <span class="cnt">${r.lists.length} sprints · ${fmt(r.parents)} tareas · ${fmt(r.subs)} subtareas</span>
+      <span class="cnt">${r.lists.length} sprints · ${fmt(r.subs)} subtareas</span>
     </div>
     <div class="table-wrap"><table>
-      <tr><th>Sprint / Lista</th><th class="num">Tareas</th><th class="num">Subtareas</th><th class="num">Total</th>
+      <tr><th>Sprint / Lista</th><th class="num">Subtareas</th>
       ${BUCKETS.map(b=>`<th class="num">${b.label}</th>`).join('')}</tr>
       ${r.lists.map(l => `<tr>
         <td>${l.name}</td>
-        <td class="num">${fmt(l.parents)}</td><td class="num">${fmt(l.subs)}</td><td class="num">${fmt(l.parents+l.subs)}</td>
+        <td class="num">${fmt(l.subs)}</td>
         ${BUCKETS.map(b=>{const v=l.buckets[b.key].p+l.buckets[b.key].s; return `<td class="num" style="${v?`color:${b.color};font-weight:600`:'color:var(--text-muted)'}">${v?fmt(v):'—'}</td>`;}).join('')}
       </tr>`).join('')}
       <tr class="tot"><td>TOTAL ${r.cell.module}</td>
-        <td class="num">${fmt(r.parents)}</td><td class="num">${fmt(r.subs)}</td><td class="num">${fmt(total(r))}</td>
+        <td class="num">${fmt(r.subs)}</td>
         ${BUCKETS.map(b=>{const v=r.buckets[b.key].p+r.buckets[b.key].s; return `<td class="num">${v?fmt(v):'—'}</td>`;}).join('')}
       </tr>
     </table></div>`).join('');
@@ -1718,14 +1709,14 @@ function render() {
 // EXPORT CSV
 // ============================================================
 function exportCsv() {
-  const lines = [['Celula','Modulo','Integrantes','Sprint','Tareas','Subtareas','Total','Terminado'].join(';')];
+  const lines = [['Celula','Modulo','Integrantes','Sprint','Subtareas','Terminado'].join(';')];
   for (const r of DATA) {
     const nm = r.cell.members.map(i => PEOPLE[i].name).join(' / ');
-    if (!r.cell.space) { lines.push([r.cell.n, r.cell.module, nm, '', '', '', '', ''].join(';')); continue; }
+    if (!r.cell.space) { lines.push([r.cell.n, r.cell.module, nm, '', '', ''].join(';')); continue; }
     for (const l of r.lists) {
-      lines.push([r.cell.n, r.cell.module, nm, l.name, l.parents, l.subs, l.parents+l.subs, ''].join(';'));
+      lines.push([r.cell.n, r.cell.module, nm, l.name, l.subs, ''].join(';'));
     }
-    lines.push([r.cell.n, r.cell.module + ' (TOTAL)', nm, '', r.parents, r.subs, total(r), doneOf(r)].join(';'));
+    lines.push([r.cell.n, r.cell.module + ' (TOTAL)', nm, '', r.subs, doneOf(r)].join(';'));
   }
   const blob = new Blob(['﻿' + lines.join('\n')], { type:'text/csv;charset=utf-8;' });
   const a = document.createElement('a');
