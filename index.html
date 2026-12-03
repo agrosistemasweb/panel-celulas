@@ -1012,6 +1012,7 @@ function readCache() {
 let CARGANDO = false;
 async function loadAll(opts) {
   pedirLinear();
+  pedirNyc();   // 03/12: NyC (Bugs a cero del Plan) en paralelo con las células, no después
   if (CARGANDO) return;
   CARGANDO = true;
   try { await cargarTodo(opts); } finally { CARGANDO = false; }
