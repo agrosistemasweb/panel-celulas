@@ -888,6 +888,9 @@ async function loadCell(cell) {
 
         // Cada tarjeta suma al dev que la tiene asignada
         const asig = t.assignees || [];
+        // Plan migración · Bugs a cero con la MISMA regla que panel-devs (03/12, Lorena)
+        const kc = ceroKey(t);
+        if (kc) { row.cero = row.cero || { pend:0, reab:0, curso:0 }; row.cero[kc]++; }
         if (!asig.length) row.sinAsignar++;
         for (const a of asig) row.byUser[a.id] = (row.byUser[a.id] || 0) + 1;
 
@@ -954,7 +957,7 @@ async function loadCell(cell) {
 
 // ---- Última lectura buena de cada lista (sin vencimiento): respaldo cuando ClickUp
 // devuelve 429 o no responde.
-const LASTGOOD_KEY = 'panelCelulas.listas.v2';   // v2 (30/11): sin padres
+const LASTGOOD_KEY = 'panelCelulas.listas.v3';   // v3 (03/12): con el conteo «cero» de la regla de panel-devs
 function readLastGood() {
   try { return JSON.parse(localStorage.getItem(LASTGOOD_KEY) || '{}') || {}; } catch (e) { return {}; }
 }
@@ -976,7 +979,7 @@ function saveLastGood(row) {
 }
 
 // ---- Caché local: la primera pintura es instantánea y la API se refresca detrás
-const CACHE_KEY = 'panelCelulas.v4';   // v4 (30/11): sin padres
+const CACHE_KEY = 'panelCelulas.v5';   // v5 (03/12): con el conteo «cero» de la regla de panel-devs
 const CACHE_TTL = 15 * 60 * 1000;
 
 function emptyRow(cell) {
@@ -1470,7 +1473,7 @@ const PLAN_LINEAR = {
 };
 const PLAN_FRENTES = [
   { key:'ui',    titulo:'UI unificada (migrada)',                 dueno:'Facundo',           fecha:'2026-11-27', fuente:'linear' },
-  { key:'bugs',  titulo:'Bugs a cero',                            dueno:'Tiago · Pablo',     fecha:'2026-12-01', fuente:'clickup' },
+  { key:'bugs',  titulo:'Bugs a cero',                            dueno:'Tiago · Ignacio · Pablo', fecha:'2026-12-01', fuente:'clickup' },
   { key:'mcp',   titulo:'MCP (MVP)',                              dueno:'Facundo',           fecha:'2026-12-04', fuente:'linear' },
   { key:'conc',  titulo:'Conciliación y lectura de comprobantes', dueno:'Nacho · Matías',    fecha:'2026-12-04', fuente:'linear' },
   { key:'reg',   titulo:'Registración (Insumos y Contable)',      dueno:'Lorena · Laura',    fecha:'2026-12-04', fuente:'clickup',
@@ -1559,16 +1562,45 @@ function planRegistracion(vistas) {
   return { verde, amarillo, rojo:n - verde - amarillo, n, pct: n ? Math.round(verde * 100 / n) : 0, partes };
 }
 
-// Contador «a cero»: por módulo, subtareas (el padre no cuenta) en Pendiente/Bloqueada, En curso y Reabierta (staging).
-const PLAN_CERO_MODULOS = ['Insumos', 'Contable'];
+// 03/12 (Lorena): Bugs a cero del Plan usa la MISMA regla que panel-devs, así da lo mismo en los dos paneles:
+// subtareas (el padre no cuenta) en «to do»/«pendiente», reabierta o en curso, asignadas a Tiago, Ignacio o Pablo
+// (bloqueadas, «a revisar», QA y demás no cuentan), en los 6 módulos STAGING (Negocios y Cupos incluido).
+const CERO_DEVS = new Set([120292638, 82053721, 118015106]);   // Tiago, Ignacio, Pablo
+const CERO_EST = { 'to do':'pend', 'pendiente':'pend', 'reabiertas':'reab', 'reabierta':'reab', 'reopened':'reab',
+                   'in progress':'curso', 'en curso':'curso' };
+function ceroKey(t) {
+  if (!t.parent) return null;
+  const k = CERO_EST[normStatus(t.status && t.status.status)];
+  return k && (t.assignees || []).some(a => CERO_DEVS.has(Number(a.id))) ? k : null;
+}
+// Negocios y Cupos no es una célula de este panel: el Plan lee su lista STAGING aparte.
+const PLAN_NYC_LIST = '1400450000020528';
+let PLAN_NYC = null, PLAN_NYC_PIDIENDO = false;
+async function pedirNyc() {
+  if (PLAN_NYC_PIDIENDO) return;
+  PLAN_NYC_PIDIENDO = true;
+  try {
+    const tasks = await tasksOfList(PLAN_NYC_LIST);
+    const x = { pend:0, reab:0, curso:0, n:0 };
+    for (const t of tasks) { if (!t.parent) continue; x.n++; const k = ceroKey(t); if (k) x[k]++; }
+    PLAN_NYC = x;
+  } catch (e) { console.warn('NyC', e); }
+  finally { PLAN_NYC_PIDIENDO = false; if (currentTab === 'plan') render(); }
+}
+const PLAN_CERO_MODULOS = ['Insumos', 'Contable', 'Cereales', 'Sueldos', 'Fletes'];
 function planCero(vistas) {
   const filas = PLAN_CERO_MODULOS.map(m => vistas.find(v => v.cell.module === m)).filter(Boolean).map(v => {
-    const b = v.buckets, n = k => b[k].p + b[k].s;
-    const x = { m:v.cell.module, pend:n('pendiente'), curso:n('curso'), reab:n('reabierta'),
-                n:BUCKETS.reduce((a, k) => a + n(k.key), 0) };
+    const c = v.lists.reduce((a, l) => { const z = l.cero || {}; return { pend:a.pend + (z.pend || 0), reab:a.reab + (z.reab || 0), curso:a.curso + (z.curso || 0) }; },
+                             { pend:0, reab:0, curso:0 });
+    const x = { m: v.cell.module === 'Cereales' ? 'Granos' : v.cell.module, ...c, n:v.subs };
     x.total = x.pend + x.curso + x.reab;
     x.pct = x.n ? Math.floor((x.n - x.total) * 100 / x.n) : 100; return x;
   });
+  if (PLAN_NYC) {
+    const x = { m:'Negocios y Cupos', pend:PLAN_NYC.pend, reab:PLAN_NYC.reab, curso:PLAN_NYC.curso, n:PLAN_NYC.n };
+    x.total = x.pend + x.curso + x.reab;
+    x.pct = x.n ? Math.floor((x.n - x.total) * 100 / x.n) : 100; filas.push(x);
+  }
   const tot = filas.reduce((a, x) => ({ pend:a.pend + x.pend, curso:a.curso + x.curso, reab:a.reab + x.reab,
                                          total:a.total + x.total, n:a.n + x.n }), { pend:0, curso:0, reab:0, total:0, n:0 });
   tot.pct = tot.n ? Math.floor((tot.n - tot.total) * 100 / tot.n) : 100;
@@ -1612,17 +1644,18 @@ function renderPlan() {
     }
     if (!vistas) return fila(f, cargando, null);
     if (f.key === 'bugs') {
+      if (!PLAN_NYC) { pedirNyc(); return fila(f, '<span>Esperando datos de Negocios y Cupos…</span>', null); }
       const x = planCero(vistas), t = x.tot;
       return fila(f, `${barra3(t.n - t.total, 0, t.total)}
         <div class="plan-sub">
           <span>Por resolver <b style="color:${t.total ? SEM_COLOR.rojo : SEM_COLOR.verde}">${fmt(t.total)}</b> de ${fmt(t.n)}</span>
-          <span>Pendiente/Bloqueada <b>${fmt(t.pend)}</b></span>
+          <span>Pendiente <b>${fmt(t.pend)}</b></span>
           <span>En curso <b>${fmt(t.curso)}</b></span>
           <span>Reabierta <b>${fmt(t.reab)}</b></span>
         </div>
         <div class="plan-sub">${x.filas.map(m => `<span>${esc(m.m)} <b style="color:${m.total ? SEM_COLOR.rojo : SEM_COLOR.verde}">${fmt(m.total)}</b>
           (P ${fmt(m.pend)} · C ${fmt(m.curso)} · R ${fmt(m.reab)}) · <b style="color:${avanceColor(m.pct)}">${m.pct}%</b></span>`).join('')}</div>
-        <div>Meta: 0 en Insumos y Contable = 100%</div>`,
+        <div>Meta: 0 en los 6 módulos = 100% · misma regla que panel-devs: «to do»/«pendiente», reabierta o en curso de Tiago, Ignacio o Pablo (bloqueadas, «a revisar» y QA no cuentan)</div>`,
         t.n ? t.pct : null);
     }
     if (f.key === 'reg') {
@@ -1640,7 +1673,7 @@ function renderPlan() {
   return `<div class="plan-wrap">
     <div class="plan-head">
       <h2>Plan migración · listos para migrar clientes el 11/12 ${hoy >= 0 ? `(faltan ${hoy} días)` : ''}</h2>
-      <div class="sub">ClickUp en vivo sobre STAGING (sólo subtareas: el padre no cuenta; mismo cálculo que Avance) · Bugs a cero = subtareas de Insumos y Contable, % = subtareas que ya no están en Pendiente/Bloqueada, En curso ni Reabierta · Registración = dominio «Registración» de Insumos y Contable · UI unificada, MCP y Conciliación/lectura = Linear en vivo (Done sobre el total sin Canceled ni Duplicate; amarillo = en curso, in review o shipping)</div>
+      <div class="sub">ClickUp en vivo sobre STAGING (sólo subtareas: el padre no cuenta; mismo cálculo que Avance) · Bugs a cero = misma regla que panel-devs (6 módulos; subtareas en to do/pendiente, en curso o reabierta de Tiago, Ignacio o Pablo) · Registración = dominio «Registración» de Insumos y Contable · UI unificada, MCP y Conciliación/lectura = Linear en vivo (Done sobre el total sin Canceled ni Duplicate; amarillo = en curso, in review o shipping)</div>
     </div>
     ${filas}
   </div>`;
