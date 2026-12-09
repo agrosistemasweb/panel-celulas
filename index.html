@@ -867,6 +867,12 @@ async function loadCell(cell) {
       // queda sólo como agrupador de sus subtareas (con el avance de ellas, no su propio estado).
       const padres = {};
       for (const t of tasks) if (!t.parent) padres[t.id] = t;
+      // 09/12 (Lorena, igual que panel-devs PR #20): una tarea SIN hijas es un bug en sí misma y suma en Bugs a cero.
+      const conHijas = new Set(tasks.filter(t => t.parent).map(t => t.parent));
+      for (const t of tasks) if (!t.parent) {
+        const kc = ceroKey(t, conHijas);
+        if (kc) { row.cero = row.cero || { pend:0, reab:0, curso:0 }; row.cero[kc]++; }
+      }
       for (const t of tasks) {
         if (!t.parent) continue;
         // fecha de comienzo del sprint = la subtarea más vieja cargada en él
@@ -889,7 +895,7 @@ async function loadCell(cell) {
         // Cada tarjeta suma al dev que la tiene asignada
         const asig = t.assignees || [];
         // Plan migración · Bugs a cero con la MISMA regla que panel-devs (03/12, Lorena)
-        const kc = ceroKey(t);
+        const kc = ceroKey(t, conHijas);
         if (kc) { row.cero = row.cero || { pend:0, reab:0, curso:0 }; row.cero[kc]++; }
         if (!asig.length) row.sinAsignar++;
         for (const a of asig) row.byUser[a.id] = (row.byUser[a.id] || 0) + 1;
@@ -1569,8 +1575,9 @@ function planRegistracion(vistas) {
 const CERO_DEVS = new Set([120292638, 82053721, 118015106]);   // Tiago, Ignacio, Pablo
 const CERO_EST = { 'to do':'pend', 'pendiente':'pend', 'reabiertas':'reab', 'reabierta':'reab', 'reopened':'reab',
                    'in progress':'curso', 'en curso':'curso' };
-function ceroKey(t) {
-  if (!t.parent) return null;
+// 09/12: el padre con hijas no cuenta; la tarea sin hijas sí. Dev asignado + estado = suma (aunque tenga QA asignada).
+function ceroKey(t, conHijas) {
+  if (!t.parent && (!conHijas || conHijas.has(t.id))) return null;
   const k = CERO_EST[normStatus(t.status && t.status.status)];
   return k && (t.assignees || []).some(a => CERO_DEVS.has(Number(a.id))) ? k : null;
 }
@@ -1583,7 +1590,8 @@ async function pedirNyc() {
   try {
     const tasks = await tasksOfList(PLAN_NYC_LIST);
     const x = { pend:0, reab:0, curso:0, n:0 };
-    for (const t of tasks) { if (!t.parent) continue; x.n++; const k = ceroKey(t); if (k) x[k]++; }
+    const conHijas = new Set(tasks.filter(t => t.parent).map(t => t.parent));
+    for (const t of tasks) { if (!t.parent && conHijas.has(t.id)) continue; x.n++; const k = ceroKey(t, conHijas); if (k) x[k]++; }
     PLAN_NYC = x;
   } catch (e) { console.warn('NyC', e); }
   finally { PLAN_NYC_PIDIENDO = false; if (currentTab === 'plan') render(); }
