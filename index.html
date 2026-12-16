@@ -95,9 +95,10 @@ h1{margin-top:4px;font-size:44px;line-height:52px;font-weight:700;letter-spacing
 <script>
 // Los datos los genera la Action de panel-devs (scripts/generar_semanal.py).
 const DATOS = '../panel-devs/semanal.json';
+// De lo pendiente a lo hecho, de izquierda a derecha.
 const ETAPAS = [
-  ['hecho', 'Hecho', '#34A853'], ['en_qa', 'En QA', '#30B0C7'], ['en_development', 'In Development', '#0A84FF'],
-  ['en_revision', 'In Review', '#FF9F0A'], ['en_curso', 'In Progress', '#5E5CE6'], ['por_hacer', 'Por hacer', '#C7C7CC'],
+  ['por_hacer', 'Por hacer', '#C7C7CC'], ['en_curso', 'In Progress', '#5E5CE6'], ['en_revision', 'In Review', '#FF9F0A'],
+  ['en_development', 'In Development', '#0A84FF'], ['en_qa', 'En QA', '#30B0C7'], ['hecho', 'Hecho', '#34A853'],
 ];
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
