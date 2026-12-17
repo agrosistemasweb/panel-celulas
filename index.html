@@ -11,21 +11,21 @@
 body{margin:0;background:linear-gradient(180deg,#FAFAFC 0%,#F5F5F7 35%,#F0F0F3 100%);background-attachment:fixed;color:var(--t1);
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro",system-ui,sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
 h1,h2,h3,p{margin:0}
-.pagina{max-width:1344px;margin:0 auto;padding:56px 24px 64px;display:flex;flex-direction:column;gap:28px}
-.enc{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;padding:0 4px 8px}
-.marca{display:flex;align-items:center;gap:8px;color:var(--t2);font-size:15px;line-height:18px;font-weight:590}
-.marca img{width:22px;height:18px;object-fit:contain}
-h1{margin-top:4px;font-size:44px;line-height:52px;font-weight:700;letter-spacing:-.02em}
+.pagina{max-width:1440px;margin:0 auto;padding:24px 40px;display:flex;flex-direction:column;gap:16px;
+  /* Lo demás mide siempre lo mismo: el gráfico toma el alto que sobra para que entre todo en una pantalla. */
+  --barras:clamp(96px,calc(100vh - 640px),300px)}
+.enc{display:flex;justify-content:space-between;align-items:center;gap:8px 16px;flex-wrap:wrap;min-height:44px;padding:0 4px}
+.marca{display:flex;align-items:center;gap:12px}
+.marca img{width:32px;height:26px;object-fit:contain}
+h1{font-size:32px;line-height:40px;font-weight:700;letter-spacing:-.02em}
 .estado{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:#fff;border:1px solid #E5E5EA;font-size:14px;line-height:18px;font-weight:510}
 .estado .punto{width:8px;height:8px;border-radius:50%;background:#C7C7CC}
 .estado.ok .punto{background:#34C759}
 .estado.viejo .punto{background:#FF9F0A}
 .estado .sub{color:var(--t2);font-weight:400}
 
-.fila{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 20px}
-.fila.dos{grid-template-columns:repeat(2,minmax(0,1fr))}
-.fila.dos>:last-child:nth-child(odd){grid-column:1/-1}
-.card{background:rgba(255,255,255,.82);border:1px solid rgba(255,255,255,.9);border-radius:24px;box-shadow:0 8px 30px rgba(0,0,0,.06);padding:24px 28px;display:flex;flex-direction:column;gap:20px}
+.fila{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card{background:rgba(255,255,255,.82);border:1px solid rgba(255,255,255,.9);border-radius:24px;box-shadow:0 8px 30px rgba(0,0,0,.06);padding:20px 24px 18px;display:flex;flex-direction:column;gap:14px}
 .entra{opacity:0;transform:translateY(8px);transition:opacity 280ms var(--ease-out),transform 280ms var(--ease-out)}
 .listo .entra{opacity:1;transform:none}
 .listo .entra:nth-child(2){transition-delay:50ms}
@@ -33,61 +33,65 @@ h1{margin-top:4px;font-size:44px;line-height:52px;font-weight:700;letter-spacing
 
 .meta h2{display:flex;align-items:center;gap:10px;font-size:17px;line-height:22px;font-weight:590}
 .obj{font-size:13px;line-height:16px;font-weight:590;color:#D70015;background:#FF3B301A;padding:3px 9px;border-radius:999px}
-.grande{margin-top:2px;font-size:88px;line-height:92px;font-weight:700;letter-spacing:-.03em;color:var(--rojo)}
+.grande{font-size:72px;line-height:76px;font-weight:700;letter-spacing:-.03em;color:var(--rojo)}
 .grande.cero{color:var(--verde)}
-.desglose{display:flex;flex-wrap:wrap;gap:8px 24px;padding-top:16px;border-top:1px solid var(--line)}
-.desglose b{display:block;font-size:22px;line-height:28px;font-weight:700}
+.desglose{display:flex;flex-wrap:wrap;gap:8px 24px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.desglose b{display:block;font-size:20px;line-height:24px;font-weight:700}
 .desglose span{color:var(--t2);font-size:13px;line-height:18px}
 
-.graf h3{font-size:15px;line-height:20px;font-weight:590}
-.graf .res{margin-top:2px;color:var(--t2);font-size:15px;line-height:28px}
-.graf .res b{color:var(--verde);font-size:22px;font-weight:700}
-.graf .dev{color:#B25000;font-weight:590;white-space:nowrap}
-.barras{display:flex;gap:6px;height:170px;border-bottom:1px solid #3C3C4333}
-.dia{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:13px;line-height:20px;font-weight:590}
-.dia i{display:block;width:min(28px,80%);background:#34A853;border-radius:4px 4px 0 0}
+.res{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
+.res h3{font-size:15px;line-height:20px;font-weight:590}
+.res p{color:var(--t2);font-size:15px;line-height:28px}
+.res b{color:var(--verde);font-size:22px;font-weight:700}
+.res .dev{text-align:right}
+.res .dev b{color:#B25000}
+.barras{display:flex;gap:6px;height:var(--barras);border-bottom:1px solid #3C3C4333}
+.dia{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:13px;line-height:18px;font-weight:590}
+.dia i{display:block;width:min(28px,80%);height:calc((var(--barras) - 24px)*var(--n));background:#34A853;border-radius:4px 4px 0 0}
 .dia.nada{color:#8E8E93}
-.ejes{display:flex;gap:6px;margin-top:-8px;color:var(--t2);font-size:12px;line-height:16px;text-align:center}
+.ejes{display:flex;gap:6px;color:var(--t2);font-size:12px;line-height:15px;text-align:center}
 .ejes div{flex:1;min-width:0;white-space:nowrap}
 .ejes .hoy{color:var(--t1);font-weight:590}
 
-.avance .cab{display:flex;justify-content:space-between;align-items:baseline;gap:8px 16px;flex-wrap:wrap}
-.avance h2{font-size:20px;line-height:26px;font-weight:700;letter-spacing:-.01em}
+.tareas{align-items:start}
+.avance{gap:12px;padding:18px 24px 8px}
+.avance .cab{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.avance h2{font-size:17px;line-height:22px;font-weight:700;letter-spacing:-.01em}
 .avance a{color:inherit;text-decoration:none}
-.avance a:focus-visible{outline:2px solid #0A84FF;outline-offset:3px;border-radius:4px}
-@media (hover:hover){.avance a:hover{text-decoration:underline;text-underline-offset:3px}}
-.avance .hechos{color:var(--t2);font-size:15px;line-height:20px}
+.avance a:focus-visible,.faltan summary:focus-visible{outline:2px solid #0A84FF;outline-offset:3px;border-radius:4px}
+@media (hover:hover){.avance h2 a:hover{text-decoration:underline;text-underline-offset:3px}.faltan li a:hover{background:rgba(118,118,128,.2)}}
+.avance .hechos{flex:none;color:var(--t2);font-size:14px;line-height:18px}
 .avance .hechos b{color:var(--t1);font-weight:590}
-.tira{display:flex;gap:3px;height:14px;border-radius:999px;overflow:hidden}
-.etapas{display:flex;flex-wrap:wrap;gap:12px 28px}
-.etapas b{display:block;font-size:28px;line-height:34px;font-weight:700}
-.etapas span{display:flex;align-items:center;gap:6px;margin-top:2px;color:var(--t2);font-size:14px;line-height:18px}
-.etapas span::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.tira{display:flex;gap:3px;height:12px;border-radius:999px;overflow:hidden}
+.etapas{display:flex;flex-wrap:wrap;gap:4px 18px}
+.etapas span{display:flex;align-items:center;gap:6px;color:var(--t2);font-size:14px;line-height:20px}
+.etapas b{color:var(--t1);font-size:17px;font-weight:700}
+.etapas span::before,.faltan li a::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--c)}
+.faltan{border-top:1px solid var(--line)}
+.faltan summary{display:flex;align-items:center;gap:8px;min-height:40px;cursor:pointer;list-style:none;font-size:14px;line-height:18px;font-weight:510}
+.faltan summary::-webkit-details-marker{display:none}
+.faltan svg{width:14px;height:14px;color:#8E8E93;transition:transform 200ms var(--ease-out)}
+.faltan[open] svg{transform:rotate(90deg)}
+.faltan ul{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:2px 0 12px;list-style:none}
+.faltan li a{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:rgba(118,118,128,.1);font-size:13px;line-height:18px}
 .error{color:#D70015;font-size:15px}
 
 @media (max-width:1000px){
-  .fila,.fila.dos{grid-template-columns:minmax(0,1fr);gap:16px}
-  /* Cada objetivo con su gráfico debajo. */
-  .objetivos>:nth-child(1){order:1}.objetivos>:nth-child(4){order:2}
-  .objetivos>:nth-child(2){order:3}.objetivos>:nth-child(5){order:4}
-  .objetivos>:nth-child(3){order:5}.objetivos>:nth-child(6){order:6}
+  .pagina{--barras:150px;padding:24px 20px 40px}
+  .fila{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:600px){
-  .pagina{padding:32px 14px 48px;gap:16px}
-  h1{font-size:34px;line-height:40px}
-  .card{padding:20px}
-  .grande{font-size:72px;line-height:76px}
+  .pagina{padding:24px 14px 40px}
+  h1{font-size:28px;line-height:34px}
+  .card{padding-left:20px;padding-right:20px}
 }
-@media (prefers-reduced-motion:reduce){.entra{transform:none!important}}
+@media (prefers-reduced-motion:reduce){.faltan svg{transition:none}.entra{transform:none!important}}
 </style>
 </head>
 <body>
 <main class="pagina" id="pagina">
   <header class="enc">
-    <div>
-      <div class="marca"><img src="../panel-devs/logo.png" alt="">Agrosistemas</div>
-      <h1>Tablero semanal</h1>
-    </div>
+    <div class="marca"><img src="../panel-devs/logo.png" alt="Agrosistemas"><h1>Tablero semanal</h1></div>
     <div class="estado" id="estado"><span class="punto"></span><span id="estadoTxt">Cargando…</span></div>
   </header>
   <div id="contenido" style="display:contents"></div>
@@ -106,11 +110,18 @@ const suma = dias => dias.reduce((s, x) => s + (x.n || 0), 0);
 const fecha = x => new Date(x.dia + 'T12:00:00');
 const semana = (x, largo) => fecha(x).toLocaleDateString('es-AR', { weekday: largo ? 'long' : 'short' });
 let actual = null;
+// Los datos se vuelven a pintar solos: lo que estaba desplegado sigue desplegado.
+const abiertos = new Set();
+document.addEventListener('toggle', e => {
+  const madre = e.target.dataset?.madre;
+  if (madre) e.target.open ? abiertos.add(madre) : abiertos.delete(madre);
+}, true);
 
-function meta(titulo, total, partes) {
+function objetivo(titulo, total, partes, tituloDias, dias, devueltos) {
   return `<section class="card meta entra">
     <div><h2>${titulo} <span class="obj">Objetivo 0</span></h2><div class="grande ${total ? '' : 'cero'}">${total}</div></div>
     <div class="desglose">${partes.map(([n, t]) => `<div><b>${n}</b><span>${esc(t)}</span></div>`).join('')}</div>
+    ${grafico(tituloDias, dias, devueltos)}
   </section>`;
 }
 
@@ -118,14 +129,23 @@ function grafico(titulo, dias, devueltos) {
   const max = Math.max(...dias.map(x => x.n || 0), 1);
   const primero = dias.find(x => x.n !== null);
   const periodo = primero === dias[0] ? `en ${dias.length} días` : `desde el ${semana(primero, true)} ${fecha(primero).getDate()}`;
-  return `<section class="card graf entra">
-    <div><h3>${titulo}</h3><p class="res"><b>${suma(dias)}</b> ${periodo}${devueltos ? ` · <span class="dev">${suma(devueltos)} devueltos</span>` : ''}</p></div>
+  const hechos = suma(dias), vueltos = devueltos ? suma(devueltos) : 0;
+  return `<div class="res"><div><h3>${titulo}</h3><p><b>${hechos}</b> ${periodo}</p></div>
+      ${vueltos ? `<div class="dev"><h3>Devueltos</h3><p><b>${vueltos}</b> · ${Math.round(vueltos / (hechos + vueltos) * 100)} % de lo revisado</p></div>` : ''}</div>
     <div class="barras">${dias.map(x => x.n === null
       ? '<div class="dia nada" title="Sin datos">–</div>'
-      : `<div class="dia">${x.n}<i style="height:${x.n / max * 146}px"></i></div>`).join('')}</div>
+      : `<div class="dia">${x.n}<i style="--n:${x.n / max}"></i></div>`).join('')}</div>
     <div class="ejes">${dias.map((x, k) => { const hoy = k === dias.length - 1;
-      return `<div class="${hoy ? 'hoy' : ''}">${hoy ? 'hoy' : semana(x)}<br>${fecha(x).getDate()}/${fecha(x).getMonth() + 1}</div>`; }).join('')}</div>
-  </section>`;
+      return `<div class="${hoy ? 'hoy' : ''}">${hoy ? 'hoy' : semana(x)}<br>${fecha(x).getDate()}/${fecha(x).getMonth() + 1}</div>`; }).join('')}</div>`;
+}
+
+function faltan(o, linear) {
+  if (!o.faltan?.length) return '';
+  const color = Object.fromEntries(ETAPAS.map(([k, , c]) => [k, c]));
+  return `<details class="faltan" data-madre="${esc(o.madre)}" ${abiertos.has(o.madre) ? 'open' : ''}>
+    <summary><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5 3l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Lo que falta</summary>
+    <ul>${o.faltan.map(t => `<li><a href="${esc(linear + t.id)}" target="_blank" rel="noopener" style="--c:${color[t.etapa]}">${esc(t.id)}</a></li>`).join('')}</ul>
+  </details>`;
 }
 
 function avance(o, linear) {
@@ -133,9 +153,10 @@ function avance(o, linear) {
   const total = etapas.reduce((s, [n]) => s + n, 0);
   return `<section class="card avance entra">
     <div class="cab"><h2><a href="${esc(linear + o.madre)}" target="_blank" rel="noopener">${esc(o.nombre)}</a></h2>
-      <p class="hechos"><b>${o.etapas.hecho}</b> de ${total} hechos</p></div>
+      <p class="hechos"><b>${o.etapas.hecho}</b> de ${total}</p></div>
     <div class="tira">${etapas.map(([n, , c]) => `<div style="flex:${n};background:${c}"></div>`).join('')}</div>
-    <div class="etapas">${etapas.map(([n, t, c]) => `<div><b>${n}</b><span style="--c:${c}">${t}</span></div>`).join('')}</div>
+    <div class="etapas">${etapas.map(([n, t, c]) => `<span style="--c:${c}"><b>${n}</b>${t}</span>`).join('')}</div>
+    ${faltan(o, linear)}
   </section>`;
 }
 
@@ -147,15 +168,12 @@ function modulos(lista) {
 
 function render(d) {
   $('#contenido').innerHTML = `
-    <div class="fila objetivos">
-      ${meta('Bugs de Agrosys', d.bugs.total, modulos(d.bugs.modulos))}
-      ${meta('PRs abiertos', d.prs.total, [[d.prs.sin_revisar, 'Sin revisar'], [d.prs.con_comentarios, 'Con comentarios'], [d.prs.aprobados, 'Aprobados']])}
-      ${meta('En QA', d.qa.total, [[d.qa.listo, 'Ready for QA'], [d.qa.en_qa, 'In QA']])}
-      ${grafico('Bugs arreglados por día', d.bugs.arreglados)}
-      ${grafico('PRs mergeados por día', d.prs.mergeados)}
-      ${grafico('Tickets aprobados por QA por día', d.qa.aprobados, d.qa.devueltos)}
+    <div class="fila">
+      ${objetivo('Bugs de Agrosys', d.bugs.total, modulos(d.bugs.modulos), 'Bugs arreglados por día', d.bugs.arreglados)}
+      ${objetivo('PRs abiertos', d.prs.total, [[d.prs.sin_revisar, 'Sin revisar'], [d.prs.con_comentarios, 'Con comentarios'], [d.prs.aprobados, 'Aprobados']], 'PRs mergeados por día', d.prs.mergeados)}
+      ${objetivo('En QA', d.qa.total, [[d.qa.listo, 'Ready for QA'], [d.qa.en_qa, 'In QA']], 'Aprobados por QA por día', d.qa.aprobados, d.qa.devueltos)}
     </div>
-    <div class="fila dos">${d.objetivos.map(o => avance(o, d.linear)).join('')}</div>`;
+    <div class="fila tareas">${d.objetivos.map(o => avance(o, d.linear)).join('')}</div>`;
 }
 
 function pintarEstado(d) {
