@@ -50,6 +50,9 @@ h1{font-size:32px;line-height:40px;font-weight:700;letter-spacing:-.02em}
 .barras{display:flex;gap:6px;height:var(--barras);border-bottom:1px solid #3C3C4333}
 .dia{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:13px;line-height:18px;font-weight:590}
 .dia i{display:block;width:min(28px,80%);height:calc((var(--barras) - 24px)*var(--n));background:#34A853;border-radius:4px 4px 0 0}
+/* Devueltos: debajo de los aprobados, en la misma barra. */
+.dia i.vuelto{background:#E8913A;border-radius:0}
+.dia .vn{color:#B25000;font-weight:590}
 .dia.nada{color:#8E8E93}
 .ejes{display:flex;gap:6px;color:var(--t2);font-size:12px;line-height:15px;text-align:center}
 .ejes div{flex:1;min-width:0;white-space:nowrap}
@@ -119,24 +122,26 @@ document.addEventListener('toggle', e => {
   if (madre) e.target.open ? abiertos.add(madre) : abiertos.delete(madre);
 }, true);
 
-function objetivo(titulo, total, partes, tituloDias, dias, devueltos, staging) {
+function objetivo(titulo, total, partes, tituloDias, dias, devueltos, staging, reabiertos) {
   return `<section class="card meta entra">
     <div><h2>${titulo} <span class="obj">Objetivo 0</span></h2><div class="grande ${total ? '' : 'cero'}">${total}</div></div>
     <div class="desglose">${partes.map(([n, t]) => `<div><b>${n}</b><span>${esc(t)}</span></div>`).join('')}${staging === undefined ? '' : `<div class="staging" title="PRs mergeados en development que todavía no subieron a staging"><b>${staging}</b><span>Pendiente Staging</span></div>`}</div>
-    ${grafico(tituloDias, dias, devueltos)}
+    ${grafico(tituloDias, dias, devueltos, reabiertos)}
   </section>`;
 }
 
-function grafico(titulo, dias, devueltos) {
-  const max = Math.max(...dias.map(x => x.n || 0), 1);
+function grafico(titulo, dias, devueltos, reabiertos) {
+  const vuelto = k => devueltos?.[k]?.n || 0;
+  const max = Math.max(...dias.map((x, k) => (x.n || 0) + vuelto(k)), 1);
   const primero = dias.find(x => x.n !== null);
   const periodo = primero === dias[0] ? `en ${dias.length} días` : `desde el ${semana(primero, true)} ${fecha(primero).getDate()}`;
-  const hechos = suma(dias), vueltos = devueltos ? suma(devueltos) : 0;
+  const hechos = suma(dias), vueltos = devueltos ? suma(devueltos) : 0, reab = reabiertos ? suma(reabiertos) : 0;
   return `<div class="res"><div><h3>${titulo}</h3><p><b>${hechos}</b> ${periodo}</p></div>
-      ${vueltos ? `<div class="dev"><h3>Devueltos</h3><p><b>${vueltos}</b> · ${Math.round(vueltos / (hechos + vueltos) * 100)} % de lo revisado</p></div>` : ''}</div>
-    <div class="barras">${dias.map(x => x.n === null
+      ${vueltos ? `<div class="dev"><h3>Devueltos</h3><p><b>${vueltos}</b> · ${Math.round(vueltos / (hechos + vueltos) * 100)} % de lo revisado</p></div>` : ''}
+      ${reab ? `<div class="dev"><h3>Reabiertos</h3><p><b>${reab}</b> · ${Math.round(reab / hechos * 100)} % de lo arreglado</p></div>` : ''}</div>
+    <div class="barras">${dias.map((x, k) => x.n === null
       ? '<div class="dia nada" title="Sin datos">–</div>'
-      : `<div class="dia">${x.n}<i style="--n:${x.n / max}"></i></div>`).join('')}</div>
+      : `<div class="dia">${x.n}${devueltos ? `<span class="vn" title="Devueltos">${vuelto(k)}</span>` : ''}<i style="--n:${x.n / max}"></i>${vuelto(k) ? `<i class="vuelto" style="--n:${vuelto(k) / max}" title="${vuelto(k)} devueltos"></i>` : ''}</div>`).join('')}</div>
     <div class="ejes">${dias.map((x, k) => { const hoy = k === dias.length - 1;
       return `<div class="${hoy ? 'hoy' : ''}">${hoy ? 'hoy' : semana(x)}<br>${fecha(x).getDate()}/${fecha(x).getMonth() + 1}</div>`; }).join('')}</div>`;
 }
@@ -171,7 +176,7 @@ function modulos(lista) {
 function render(d) {
   $('#contenido').innerHTML = `
     <div class="fila">
-      ${objetivo('Bugs de Agrosys', d.bugs.total, modulos(d.bugs.modulos), 'Bugs arreglados por día', d.bugs.arreglados)}
+      ${objetivo('Bugs de Agrosys', d.bugs.total, modulos(d.bugs.modulos), 'Bugs arreglados por día', d.bugs.arreglados, undefined, undefined, d.bugs.reabiertos)}
       ${objetivo('PRs abiertos', d.prs.total, [[d.prs.sin_revisar, 'Sin revisar'], [d.prs.con_comentarios, 'Con comentarios'], [d.prs.aprobados, 'Aprobados']], 'PRs mergeados por día', d.prs.mergeados)}
       ${objetivo('En QA', d.qa.total, [[d.qa.listo, 'Ready for QA'], [d.qa.en_qa, 'In QA']], 'Aprobados por QA por día', d.qa.aprobados, d.qa.devueltos, d.qa.pendientes_staging)}
     </div>
