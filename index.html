@@ -37,6 +37,8 @@ h1{font-size:32px;line-height:40px;font-weight:700;letter-spacing:-.02em}
 .grande.cero{color:var(--verde)}
 .desglose{display:flex;flex-wrap:wrap;gap:8px 24px;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .desglose b{display:block;font-size:20px;line-height:24px;font-weight:700}
+.desglose .staging{margin-left:auto;text-align:right}
+.desglose .staging b{color:#8C1D40}
 .desglose span{color:var(--t2);font-size:13px;line-height:18px}
 
 .res{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
@@ -117,10 +119,10 @@ document.addEventListener('toggle', e => {
   if (madre) e.target.open ? abiertos.add(madre) : abiertos.delete(madre);
 }, true);
 
-function objetivo(titulo, total, partes, tituloDias, dias, devueltos) {
+function objetivo(titulo, total, partes, tituloDias, dias, devueltos, staging) {
   return `<section class="card meta entra">
     <div><h2>${titulo} <span class="obj">Objetivo 0</span></h2><div class="grande ${total ? '' : 'cero'}">${total}</div></div>
-    <div class="desglose">${partes.map(([n, t]) => `<div><b>${n}</b><span>${esc(t)}</span></div>`).join('')}</div>
+    <div class="desglose">${partes.map(([n, t]) => `<div><b>${n}</b><span>${esc(t)}</span></div>`).join('')}${staging === undefined ? '' : `<div class="staging" title="PRs mergeados en development que todavía no subieron a staging"><b>${staging}</b><span>Pendiente Staging</span></div>`}</div>
     ${grafico(tituloDias, dias, devueltos)}
   </section>`;
 }
@@ -171,7 +173,7 @@ function render(d) {
     <div class="fila">
       ${objetivo('Bugs de Agrosys', d.bugs.total, modulos(d.bugs.modulos), 'Bugs arreglados por día', d.bugs.arreglados)}
       ${objetivo('PRs abiertos', d.prs.total, [[d.prs.sin_revisar, 'Sin revisar'], [d.prs.con_comentarios, 'Con comentarios'], [d.prs.aprobados, 'Aprobados']], 'PRs mergeados por día', d.prs.mergeados)}
-      ${objetivo('En QA', d.qa.total, [[d.qa.listo, 'Ready for QA'], [d.qa.en_qa, 'In QA']], 'Aprobados por QA por día', d.qa.aprobados, d.qa.devueltos)}
+      ${objetivo('En QA', d.qa.total, [[d.qa.listo, 'Ready for QA'], [d.qa.en_qa, 'In QA']], 'Aprobados por QA por día', d.qa.aprobados, d.qa.devueltos, d.qa.pendientes_staging)}
     </div>
     <div class="fila tareas">${d.objetivos.map(o => avance(o, d.linear)).join('')}</div>`;
 }
