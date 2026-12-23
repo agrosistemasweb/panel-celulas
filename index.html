@@ -153,10 +153,10 @@ function grafico(titulo, dias, devueltos, reabiertos, resumen) {
   const max = Math.max(...dias.map((x, k) => (x.n || 0) + vuelto(k)), 1);
   const primero = dias.find(x => x.n !== null);
   const periodo = primero === dias[0] ? `en ${dias.length} días` : `desde el ${semana(primero, true)} ${fecha(primero).getDate()}`;
-  const hechos = suma(dias), reab = reabiertos ? suma(reabiertos) : 0;
+  const hechos = suma(dias);
   return `<div class="res"><div><h3>${titulo}</h3><p><b>${hechos}</b> ${periodo}</p></div>
       ${resumen?.tickets ? `<div class="dev"><h3>Devueltos en ${resumen.dias} días</h3><p title="Tickets distintos, sin las tareas madre"><b>${resumen.tickets}</b> · ${Math.round(resumen.tickets / resumen.revisados * 100)} % de lo revisado</p><p class="varias" title="QA los devolvió en más de un día"><b>${resumen.varias_veces}</b> ${resumen.varias_veces === 1 ? 'volvió' : 'volvieron'} más de una vez</p></div>` : ''}
-      ${reab ? `<div class="dev"><h3>Reabiertos</h3><p><b>${reab}</b> · ${Math.round(reab / hechos * 100)} % de lo arreglado</p></div>` : ''}</div>
+      ${reabiertos?.arreglados ? `<div class="dev"><h3>Ya habían vuelto, en ${reabiertos.dias} días</h3><p title="Tickets distintos arreglados en esos días que QA ya había devuelto"><b>${reabiertos.tickets}</b> · ${Math.round(reabiertos.tickets / reabiertos.arreglados * 100)} % de lo arreglado</p></div>` : ''}</div>
     <div class="barras">${dias.map((x, k) => x.n === null
       ? '<div class="dia nada" title="Sin datos">–</div>'
       : `<div class="dia ${devueltos ? 'con-tip' : ''}" ${devueltos ? `tabindex="0" style="--alto:${(x.n + vuelto(k)) / max}"` : ''}>${devueltos ? detalleDelDia(x, vuelto(k)) : ''}${x.n}${devueltos ? `<span class="vn">${vuelto(k)}</span>` : ''}<i style="--n:${x.n / max}"></i>${vuelto(k) ? `<i class="vuelto" style="--n:${vuelto(k) / max}"></i>` : ''}</div>`).join('')}</div>
@@ -194,7 +194,7 @@ function modulos(lista) {
 function render(d) {
   $('#contenido').innerHTML = `
     <div class="fila">
-      ${objetivo('Bugs de Agrosys', d.bugs.total, modulos(d.bugs.modulos), 'Bugs arreglados por día', d.bugs.arreglados, undefined, undefined, d.bugs.reabiertos)}
+      ${objetivo('Bugs de Agrosys', d.bugs.total, modulos(d.bugs.modulos), 'Bugs arreglados por día', d.bugs.arreglados, undefined, undefined, d.bugs.reabiertos_resumen)}
       ${objetivo('PRs abiertos', d.prs.total, [[d.prs.sin_revisar, 'Sin revisar'], [d.prs.con_comentarios, 'Con comentarios'], [d.prs.aprobados, 'Aprobados']], 'PRs mergeados por día', d.prs.mergeados)}
       ${objetivo('En QA', d.qa.total, [[d.qa.listo, 'Ready for QA'], [d.qa.en_qa, 'In QA']], 'Aprobados por QA por día', d.qa.aprobados, d.qa.devueltos, d.qa.pendientes_staging, undefined, d.qa.devueltos_resumen)}
     </div>
